@@ -120,20 +120,23 @@
     <section class="abstract" aria-labelledby="abstract-heading">
       <h2 id="abstract-heading">Abstract</h2>
       <p>
-        This study evaluates whether a gradient-boosted count model can outperform simple calendar baselines for 1-day-ahead unit demand forecasting in intermittent retail POS data.
-        We use a synthetic retail POS benchmark containing 10,920 rows across 20 SKU-store series over 546 days (78 weeks) with weekend, payday, promo spike, and zero-sale rules.
-        After a 7-day lag warm-up, models are trained chronologically on 511 days (10,220 rows) and evaluated on a strict 28-day holdout (560 rows) using WMAPE and leakage perturbation checks.
-        A Poisson GBDT model achieves 19.06% WMAPE compared to 25.07% for the 4-week same-weekday average baseline on the identical holdout split.
-        These results demonstrate measurable lift in controlled synthetic forecasting, while remaining scoped to unit demand estimates without downstream reorder or stock-alert claims.
+        This case study asks whether a gradient-boosted count model can beat calendar baselines on 1-day-ahead unit demand forecasting to support the same timing and demand-volatility problem behind FlyRank-style content and merchandising workflows.
+        We evaluate a synthetic retail POS benchmark (10,920 rows across 20 SKU-store series over 546 days with weekend, payday, promo spike, and zero-sale rules) as a controlled testbed for leak-free forecasting.
+        After a 7-day lag warm-up, models are trained chronologically on 511 days (10,220 rows) and tested on a 28-day holdout (560 rows, June 3 – June 30, 2026) using WMAPE and target-day perturbation leakage checks.
+        A 6-feature Poisson GBDT reaches 19.06% WMAPE versus 25.07% for the 4-week same-weekday average and 31.28% for naive <code>t-7</code> on the same holdout split.
+        The findings establish disciplined forecasting and evaluation mechanics while staying strictly scoped to unit demand estimates—without reorder, stock-alert, or guaranteed SEO/revenue claims.
       </p>
     </section>
 
     <section>
-      <h2>1. Introduction &amp; Problem Statement</h2>
+      <h2>1. Introduction &amp; Problem Statement (Case Study Framing)</h2>
       <p>
-        Small and medium retail operations face volatile daily demand driven by weekends, paydays, promotions, and frequent zero-sale days.
-        Standard error metrics like MAPE break on zero-sale days, while naive baselines miss shifting interactions across calendar and lag features.
-        This paper investigates a reproducible, leak-free 1-day-ahead unit demand forecasting pipeline evaluated against transparent baselines on the same chronological split.
+        In the FlyRank ML internship lane, the underlying problem is timing and demand allocation: knowing when interest, traffic, or unit velocity shifts—and separating real signal from calendar noise or lookahead leakage before acting.
+        Weekly rollups hide day-to-day inflection points, while naive baselines miss interactions across cadence, promotions, and intermittent zero-activity periods.
+      </p>
+      <p>
+        Rather than treating this paper as a detached benchmark, it serves as the case study for that lane using a 1-day-ahead SKU-store POS forecasting pipeline (<code>run_experiment.py</code>).
+        Standard MAPE breaks on zero-sale days and RMSE is skewed by spikes, so we measure WMAPE under strict chronological splits and perturbation leakage checks—producing unit demand forecasts and audit evidence only, not automated reorder or stock-alert decisions.
       </p>
     </section>
 
