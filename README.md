@@ -1,6 +1,6 @@
 # 1-Day-Ahead Retail POS Sales Forecasting
 
-A reproducible, leak-free Python forecasting pipeline (`run_experiment.py`) and research case study evaluating a 6-feature Poisson gradient-boosted tree (GBDT) model against transparent calendar baselines for daily SKU-store unit demand.
+A reproducible, leak-free Python forecasting pipeline (`run work/notebooks/w05_model.ipynb and work/notebooks/w06_validation_audit.ipynb in Jupyter or Google Colab`) and research case study evaluating a 6-feature Poisson gradient-boosted tree (GBDT) model against transparent calendar baselines for daily SKU-store unit demand.
 
 - **Live Research Paper:** https://manutdazm10-dev.github.io/Flyrank-ml-azm/
 - **Repository:** https://github.com/manutdazm10-dev/Flyrank-ml-azm
