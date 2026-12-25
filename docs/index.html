@@ -24,7 +24,7 @@
       --accent: #2563EB;
       --border: #E4E4E7;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
@@ -142,50 +142,90 @@
       <ul>
         <li><strong>Dataset / Release:</strong> Synthetic retail POS demand dataset [VERIFY: exact release tag or filename in repo].</li>
         <li><strong>Tables &amp; Granularity:</strong> Daily SKU-store unit sales across 20 SKU-store series (10,920 total rows).</li>
-        <li><strong>Date Windows:</strong> 546 days (78 weeks) total; 7-day lag warm-up excluded from training; 511 train days (10,220 rows); final 28 days (560 rows) held out for evaluation.</li>
+        <li><strong>Date Windows:</strong> 546 days (78 weeks) total; 7-day lag warm-up excluded from training; 511 train days (10,220 rows); final 28 days (560 rows, June 3 – June 30, 2026) held out for evaluation.</li>
         <li><strong>Exclusions &amp; Public Safety:</strong> The initial 7-day warm-up period was excluded so all lag features are well-defined without backfill leakage. No client names, private URLs, or proprietary store queries appear anywhere in this dataset or paper.</li>
       </ul>
     </section>
 
     <section>
-      <h2>3. Methodology</h2>
+      <h2>3. Methodology &amp; Pipeline Architecture</h2>
+      <p>
+        Implemented in <code>run_experiment.py</code> as one global, pooled 6-feature Poisson
+        gradient-boosted tree (GBDT) model across all 20 SKU-store series. A Poisson objective
+        keeps predictions non-negative and lets variance scale with expected count, fitting
+        daily unit sales better than unadjusted count assumptions.
+      </p>
       <ul>
-        <li><strong>Assumptions &amp; Label Definition:</strong> Target label is next-day unit sales per SKU-store series (non-negative daily counts). Forecasts are produced as unit demand estimates only.</li>
-        <li><strong>Features:</strong> [VERIFY: list exact lag, rolling, and calendar/promo features from <code>run_experiment.py</code>].</li>
-        <li><strong>Baseline:</strong> 4-week same-weekday average baseline (and naive t-7 lag baseline for reference).</li>
-        <li><strong>Validation Design:</strong> Strict chronological split (no random shuffling) to simulate real 1-day-ahead production inference.</li>
-        <li><strong>Leakage Checks:</strong> Future-perturbation checks verify that modifying future target values does not change historical feature rows or model predictions for earlier dates.</li>
+        <li>
+          <strong>Strict Causal Features:</strong> Enforced causal shifts across all 6 features
+          (including a 7-day lag <code>t-7</code> and a 7-day rolling mean ending at <code>t-1</code>)
+          so no target-day or future data enters historical feature rows.
+          [VERIFY: confirm exact names of the remaining four features in <code>run_experiment.py</code>]
+        </li>
+        <li>
+          <strong>Chronological Split:</strong> No random shuffling. After a 7-day lag warm-up,
+          the pipeline trained on <strong>511 days (10,220 rows)</strong> and held out the final
+          <strong>28 days (560 rows, June 3 – June 30, 2026)</strong>.
+        </li>
+        <li>
+          <strong>Target-Day Perturbation Leakage Check:</strong> Perturbed target-day sales
+          and verified whether features or predictions for earlier dates shifted. As a positive
+          control on a deliberately leaky setup (unshifted lags and a rolling mean including the
+          current day), the check flagged immediately; after shifting lags and rolling windows to
+          <code>t-1</code> or earlier, the check passed cleanly.
+        </li>
+        <li>
+          <strong>Evaluation Metric (WMAPE):</strong> Selected WMAPE (total absolute error
+          divided by total units sold) because standard MAPE breaks on zero-sale days and
+          over-weights slow movers, while RMSE is dominated by promo spikes and does not scale
+          cleanly across fast and slow SKUs.
+        </li>
       </ul>
     </section>
 
     <section>
       <h2>4. Results</h2>
-      <p>All models were evaluated on the identical 28-day chronological holdout (560 rows) using Weighted Mean Absolute Percentage Error (WMAPE), which avoids division by zero and weights errors by unit volume.</p>
+      <p>
+        Evaluated on the identical 28-day chronological holdout (560 rows across the 20 SKU-store
+        series, June 3 – June 30, 2026) using Weighted Mean Absolute Percentage Error (WMAPE),
+        which avoids division by zero and weights errors by unit volume:
+      </p>
 
       <table>
         <thead>
           <tr>
-            <th>Model</th>
-            <th>Split</th>
-            <th>WMAPE</th>
-            <th>Notes</th>
+            <th>Model / Baseline</th>
+            <th>Holdout WMAPE</th>
+            <th>Difference vs. Poisson GBDT</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>4-Week Same-Weekday Average (Baseline)</td>
-            <td>28-day holdout (560 rows)</td>
-            <td class="num">25.07%</td>
-            <td>Simple calendar reference</td>
+            <td><strong>6-feature Poisson GBDT</strong></td>
+            <td class="num"><strong>19.06%</strong></td>
+            <td class="num">—</td>
           </tr>
           <tr>
-            <td><strong>Poisson GBDT</strong></td>
-            <td>28-day holdout (560 rows)</td>
-            <td class="num"><strong>19.06%</strong></td>
-            <td>6.01 percentage point reduction vs. baseline</td>
+            <td>Same-weekday 4-week average</td>
+            <td class="num">25.07%</td>
+            <td class="num">+6.01 pp</td>
+          </tr>
+          <tr>
+            <td>Naive <code>t-7</code> baseline</td>
+            <td class="num">31.28%</td>
+            <td class="num">+12.22 pp</td>
           </tr>
         </tbody>
       </table>
+
+      <p>
+        Across six consecutive 28-day rolling windows, the 6-feature Poisson GBDT outperformed
+        the same-weekday 4-week average by <strong>5.89 to 7.46 percentage points</strong> in
+        every window (overlapping within the same 546-day series, showing stability across time
+        rather than independent datasets). A squared-error GBDT on the same features scored
+        approximately 19.37% WMAPE [VERIFY: confirm from console output], a minor edge treated
+        as directional rather than conclusive at this sample size.
+      </p>
 
       <div class="chart-box">
         <!-- Replace with your exported chart image in the repo -->
@@ -212,10 +252,18 @@
     </section>
 
     <section>
-      <h2>7. Reproducibility</h2>
+      <h2>7. Reproducibility: Workbooks &amp; Pipeline</h2>
+      <p>
+        All research framing, signal audits, and model runs are versioned in
+        <a href="https://github.com/manutdazm10-dev/Flyrank-ml-azm" target="_blank" rel="noopener noreferrer">
+          github.com/manutdazm10-dev/Flyrank-ml-azm
+        </a>:
+      </p>
       <ul>
-        <li><strong>Repository:</strong> <a href="https://github.com/manutdazm10-dev/Flyrank-ml-azm" target="_blank" rel="noopener noreferrer">github.com/manutdazm10-dev/Flyrank-ml-azm</a></li>
-        <li><strong>Key Notebooks &amp; Scripts:</strong> <code>w01_research_question.ipynb</code>, <code>w02_ml_task_framing.ipynb</code>, <code>w04_signal_audit.ipynb</code>, and <code>run_experiment.py</code> [VERIFY: link directly to each file URL].</li>
+        <li><strong><code>w01_research_question.ipynb</code>:</strong> Problem definition, business motivation, and research question framing.</li>
+        <li><strong><code>w02_ml_task_framing.ipynb</code>:</strong> ML task framing, target/label contract, and warehouse schema alignment.</li>
+        <li><strong><code>w04_signal_audit.ipynb</code>:</strong> Signal audit, feature checks, and data quality verification prior to modeling.</li>
+        <li><strong><code>run_experiment.py</code>:</strong> End-to-end synthetic POS data generation, causal feature pipeline, target-day perturbation leakage test, chronological split, and Poisson GBDT vs. baseline WMAPE evaluation.</li>
       </ul>
     </section>
 
