@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1-Day-Ahead Retail POS Sales Forecasting — Azm Ali</title>
+  <meta
+    name="description"
+    content="Research paper evaluating a Poisson GBDT model against a 4-week same-weekday baseline for 1-day-ahead retail POS demand forecasting."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #FAFAFA;
+      --surface: #FFFFFF;
+      --text: #18181B;
+      --muted: #52525B;
+      --main: #27272A;
+      --accent: #2563EB;
+      --border: #E4E4E7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+    .meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8125rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    h1, h2, h3 {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text);
+    }
+    h1 { font-size: clamp(1.75rem, 3.5vw, 2.25rem); margin: 0 0 12px; }
+    h2 { font-size: 1.375rem; margin: 40px 0 12px; padding-top: 8px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .abstract {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin: 24px 0 32px;
+    }
+    .abstract h2 { margin-top: 0; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 0.9375rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; background: #F4F4F5; }
+    .num { font-family: 'JetBrains Mono', monospace; }
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    .chart-box img { max-width: 100%; height: auto; border-radius: 4px; }
+    footer {
+      margin-top: 56px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      font-size: 0.9375rem;
+      color: var(--muted);
+    }
+    code { font-family: 'JetBrains Mono', monospace; font-size: 0.875em; background: #F4F4F5; padding: 2px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="meta">Azm Ali · FlyRank ML / AI Internship · December 2026</div>
+      <h1>1-Day-Ahead Retail POS Sales Forecasting: Poisson GBDT vs. Calendar Baselines</h1>
+      <p class="meta">
+        Repository: <a href="https://github.com/manutdazm10-dev/Flyrank-ml-azm" target="_blank" rel="noopener noreferrer">manutdazm10-dev/Flyrank-ml-azm</a>
+      </p>
+    </header>
+
+    <section class="abstract" aria-labelledby="abstract-heading">
+      <h2 id="abstract-heading">Abstract</h2>
+      <p>
+        This study evaluates whether a gradient-boosted count model can outperform simple calendar baselines for 1-day-ahead unit demand forecasting in intermittent retail POS data.
+        We use a synthetic retail POS benchmark containing 10,920 rows across 20 SKU-store series over 546 days (78 weeks) with weekend, payday, promo spike, and zero-sale rules.
+        After a 7-day lag warm-up, models are trained chronologically on 511 days (10,220 rows) and evaluated on a strict 28-day holdout (560 rows) using WMAPE and leakage perturbation checks.
+        A Poisson GBDT model achieves 19.06% WMAPE compared to 25.07% for the 4-week same-weekday average baseline on the identical holdout split.
+        These results demonstrate measurable lift in controlled synthetic forecasting, while remaining scoped to unit demand estimates without downstream reorder or stock-alert claims.
+      </p>
+    </section>
+
+    <section>
+      <h2>1. Introduction &amp; Problem Statement</h2>
+      <p>
+        Small and medium retail operations face volatile daily demand driven by weekends, paydays, promotions, and frequent zero-sale days.
+        Standard error metrics like MAPE break on zero-sale days, while naive baselines miss shifting interactions across calendar and lag features.
+        This paper investigates a reproducible, leak-free 1-day-ahead unit demand forecasting pipeline evaluated against transparent baselines on the same chronological split.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. Data</h2>
+      <ul>
+        <li><strong>Dataset / Release:</strong> Synthetic retail POS demand dataset [VERIFY: exact release tag or filename in repo].</li>
+        <li><strong>Tables &amp; Granularity:</strong> Daily SKU-store unit sales across 20 SKU-store series (10,920 total rows).</li>
+        <li><strong>Date Windows:</strong> 546 days (78 weeks) total; 7-day lag warm-up excluded from training; 511 train days (10,220 rows); final 28 days (560 rows) held out for evaluation.</li>
+        <li><strong>Exclusions &amp; Public Safety:</strong> The initial 7-day warm-up period was excluded so all lag features are well-defined without backfill leakage. No client names, private URLs, or proprietary store queries appear anywhere in this dataset or paper.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>3. Methodology</h2>
+      <ul>
+        <li><strong>Assumptions &amp; Label Definition:</strong> Target label is next-day unit sales per SKU-store series (non-negative daily counts). Forecasts are produced as unit demand estimates only.</li>
+        <li><strong>Features:</strong> [VERIFY: list exact lag, rolling, and calendar/promo features from <code>run_experiment.py</code>].</li>
+        <li><strong>Baseline:</strong> 4-week same-weekday average baseline (and naive t-7 lag baseline for reference).</li>
+        <li><strong>Validation Design:</strong> Strict chronological split (no random shuffling) to simulate real 1-day-ahead production inference.</li>
+        <li><strong>Leakage Checks:</strong> Future-perturbation checks verify that modifying future target values does not change historical feature rows or model predictions for earlier dates.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Results</h2>
+      <p>All models were evaluated on the identical 28-day chronological holdout (560 rows) using Weighted Mean Absolute Percentage Error (WMAPE), which avoids division by zero and weights errors by unit volume.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Split</th>
+            <th>WMAPE</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>4-Week Same-Weekday Average (Baseline)</td>
+            <td>28-day holdout (560 rows)</td>
+            <td class="num">25.07%</td>
+            <td>Simple calendar reference</td>
+          </tr>
+          <tr>
+            <td><strong>Poisson GBDT</strong></td>
+            <td>28-day holdout (560 rows)</td>
+            <td class="num"><strong>19.06%</strong></td>
+            <td>6.01 percentage point reduction vs. baseline</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="chart-box">
+        <!-- Replace with your exported chart image in the repo -->
+        <p>[Add your exported evaluation chart: <code>assets/holdout_wmape_chart.png</code>]</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>5. Limitations &amp; Honest Framing</h2>
+      <ul>
+        <li><strong>Synthetic data gap:</strong> Controlled synthetic rules enable clean leakage checks, but miss real-world POS issues such as stockout-censored demand, price changes, returns, and unmodeled store shocks.</li>
+        <li><strong>Scope boundary:</strong> This pipeline outputs unit forecasts and evaluation metrics only—it does not compute reorder quantities, safety stock, or automated stock alerts.</li>
+        <li><strong>Single holdout window:</strong> Results reflect one 28-day holdout period; rolling-origin backtesting across multiple seasons would strengthen generalizability.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>6. Ranked Recommendations</h2>
+      <ol>
+        <li><strong>Validate on real POS logs with stockout flags:</strong> Collect real daily transactions and mark out-of-stock days so demand isn't systematically under-forecast.</li>
+        <li><strong>Expand to rolling-origin cross-validation:</strong> Evaluate across multiple 28-day windows to measure stability across holidays and slow seasons.</li>
+        <li><strong>Benchmark quantile/prediction intervals:</strong> Move beyond point forecasts so downstream planning tools can quantify uncertainty before automating inventory decisions.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>7. Reproducibility</h2>
+      <ul>
+        <li><strong>Repository:</strong> <a href="https://github.com/manutdazm10-dev/Flyrank-ml-azm" target="_blank" rel="noopener noreferrer">github.com/manutdazm10-dev/Flyrank-ml-azm</a></li>
+        <li><strong>Key Notebooks &amp; Scripts:</strong> <code>w01_research_question.ipynb</code>, <code>w02_ml_task_framing.ipynb</code>, <code>w04_signal_audit.ipynb</code>, and <code>run_experiment.py</code> [VERIFY: link directly to each file URL].</li>
+      </ul>
+    </section>
+
+    <footer>
+      <h2>Acknowledgments &amp; Data Credit</h2>
+      <p>
+        Built on the <a href="https://flyrank.ai" target="_blank" rel="noopener noreferrer">FlyRank ML Internship dataset</a>.
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
